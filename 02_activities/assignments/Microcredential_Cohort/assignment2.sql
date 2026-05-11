@@ -22,9 +22,9 @@ The `||` values concatenate the columns into strings.
 Edit the appropriate columns -- you're making two edits -- and the NULL rows will be fixed. 
 All the other rows will remain the same. */
 --QUERY 1
-
-
-
+SELECT 
+coalesce(product_name, '') || ', ' || coalesce(product_size, 'unit') || ' (' || product_qty_type || ')' as list_required_products
+FROM product;
 
 --END QUERY
 
@@ -41,8 +41,29 @@ HINT: One of these approaches uses ROW_NUMBER() and one uses DENSE_RANK().
 Filter the visits to dates before April 29, 2022. */
 --QUERY 2
 
+-- Use case of dense_rank()
+SELECT
+   customer_id,
+   market_date,
+   dense_rank() OVER (PARTITION BY customer_id ORDER BY market_date) AS visit_number
+FROM customer_purchases
+WHERE market_date < '2022-04-29';
 
-
+-- Use case of row_number()to remove duplicates row and display only distinct date by row
+SELECT
+    customer_id,
+    market_date,
+    ROW_NUMBER() OVER (
+        PARTITION BY customer_id
+        ORDER BY market_date
+    ) AS visit_number
+FROM (
+    SELECT DISTINCT
+        customer_id,
+        market_date
+    FROM customer_purchases
+) as visit_number
+WHERE market_date < '2022-04-29';
 
 --END QUERY
 
@@ -52,7 +73,22 @@ then write another query that uses this one as a subquery (or temp table) and fi
 only the customer’s most recent visit.
 HINT: Do not use the previous visit dates filter. */
 --QUERY 3
-
+SELECT *
+FROM (
+SELECT
+    customer_id,
+    market_date,
+    ROW_NUMBER() OVER (
+        PARTITION BY customer_id
+        ORDER BY market_date DESC
+    ) AS visit_number
+FROM (
+    SELECT DISTINCT
+        customer_id,
+        market_date
+    FROM customer_purchases
+) as visit_number)
+WHERE visit_number = 1;
 
 
 
@@ -65,9 +101,26 @@ customer_purchases table that indicates how many different times that customer h
 You can make this a running count by including an ORDER BY within the PARTITION BY if desired.
 Filter the visits to dates before April 29, 2022. */
 --QUERY 4
-
-
-
+SELECT
+    customer_id,
+	product_id,
+    market_date,
+    ROW_NUMBER() OVER (
+        PARTITION BY customer_id
+        ORDER BY market_date
+    ) AS visit_number,
+	COUNT() OVER (
+        PARTITION BY product_id
+        ORDER BY market_date
+    ) AS product_purchase_count
+FROM (
+    SELECT DISTINCT
+        customer_id,
+		product_id,
+        market_date
+    FROM customer_purchases
+) as visit_number
+WHERE market_date < '2022-04-29';
 
 --END QUERY
 
@@ -84,18 +137,30 @@ Remove any trailing or leading whitespaces. Don't just use a case statement for 
 
 Hint: you might need to use INSTR(product_name,'-') to find the hyphens. INSTR will help split the column. */
 --QUERY 5
-
-
-
-
+Select 
+product_name,
+CASE
+WHEN ltrim(ltrim(substr(product_name, INSTR(product_name, '-'), length(product_name) - (INSTR(product_name, '-') - 1)),'-'),' ') = 'Organic' THEN 'Organic'
+WHEN ltrim(ltrim(substr(product_name, INSTR(product_name, '-'), length(product_name) - (INSTR(product_name, '-') - 1)),'-'),' ') = 'Jar' THEN 'Jar'
+ELSE ' ' 
+END as new_column
+FROM product;
 --END QUERY
 
 
 /* 2. Filter the query to show any product_size value that contain a number with REGEXP. */
 --QUERY 6
-
-
-
+Select 
+product_id,
+product_name,
+CASE
+WHEN ltrim(ltrim(substr(product_name, INSTR(product_name, '-'), length(product_name) - (INSTR(product_name, '-') - 1)),'-'),' ') = 'Organic' THEN 'Organic'
+WHEN ltrim(ltrim(substr(product_name, INSTR(product_name, '-'), length(product_name) - (INSTR(product_name, '-') - 1)),'-'),' ') = 'Jar' THEN 'Jar'
+ELSE ' ' 
+END as new_column,
+product_size
+FROM product
+WHERE product_size REGEXP '[0-9]';
 
 --END QUERY
 
